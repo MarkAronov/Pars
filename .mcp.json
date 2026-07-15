@@ -1,0 +1,22 @@
+{
+	"mcpServers": {
+		"postgres": {
+			"command": "bunx",
+			"args": [
+				"@sarmadparvez/postgresql-mcp",
+				"${PARS_PG_MCP_URL:-postgresql://user:password@localhost:5432/pars?mode=readonly}"
+			]
+		},
+		"mongodb": {
+			"command": "bunx",
+			"args": ["mongodb-mcp-server", "--readOnly"],
+			"env": {
+				"MDB_MCP_CONNECTION_STRING": "${PARS_MONGO_MCP_URL:-mongodb://localhost:27017/pars_dev?replicaSet=rs0}"
+			}
+		},
+		"playwright": {
+			"command": "bunx",
+			"args": ["@playwright/mcp@latest"]
+		}
+	}
+}

@@ -1,0 +1,76 @@
+{
+	"$schema": "https://json.schemastore.org/claude-code-settings.json",
+	"permissions": {
+		"allow": [
+			"Bash(bun run *)",
+			"Bash(bun install)",
+			"Bash(bun test*)",
+			"Bash(bunx tsc *)",
+			"Bash(bunx biome *)",
+			"Bash(bunx drizzle-kit generate*)",
+			"Bash(git status*)",
+			"Bash(git diff*)",
+			"Bash(git log*)",
+			"Bash(docker compose *)"
+		],
+		"deny": [
+			"Read(./backend-nestjs/.env)",
+			"Read(./backend-express/.env)",
+			"Read(./**/.env.production*)",
+			"Edit(./backend-nestjs/.env)",
+			"Edit(./backend-express/.env)",
+			"Edit(./**/.env.production*)"
+		]
+	},
+	"hooks": {
+		"PreToolUse": [
+			{
+				"matcher": "Edit|Write",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "bun .claude/hooks/protect-paths.mjs",
+						"timeout": 15,
+						"statusMessage": "Checking protected paths"
+					}
+				]
+			}
+		],
+		"PostToolUse": [
+			{
+				"matcher": "Edit|Write",
+				"hooks": [
+					{
+						"type": "command",
+						"command": "bun .claude/hooks/format-on-edit.mjs",
+						"timeout": 60,
+						"statusMessage": "Biome format + lint"
+					}
+				]
+			}
+		],
+		"Stop": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "bun .claude/hooks/stop-gate.mjs",
+						"timeout": 300,
+						"statusMessage": "Typecheck gate"
+					}
+				]
+			}
+		],
+		"Notification": [
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "bun .claude/hooks/notify.mjs",
+						"timeout": 15
+					}
+				]
+			}
+		]
+	}
+}

@@ -21,56 +21,5 @@
 			"Edit(./backend-express/.env)",
 			"Edit(./**/.env.production*)"
 		]
-	},
-	"hooks": {
-		"PreToolUse": [
-			{
-				"matcher": "Edit|Write",
-				"hooks": [
-					{
-						"type": "command",
-						"command": "bun .claude/hooks/protect-paths.mjs",
-						"timeout": 15,
-						"statusMessage": "Checking protected paths"
-					}
-				]
-			}
-		],
-		"PostToolUse": [
-			{
-				"matcher": "Edit|Write",
-				"hooks": [
-					{
-						"type": "command",
-						"command": "bun .claude/hooks/format-on-edit.mjs",
-						"timeout": 60,
-						"statusMessage": "Biome format + lint"
-					}
-				]
-			}
-		],
-		"Stop": [
-			{
-				"hooks": [
-					{
-						"type": "command",
-						"command": "bun .claude/hooks/stop-gate.mjs",
-						"timeout": 300,
-						"statusMessage": "Typecheck gate"
-					}
-				]
-			}
-		],
-		"Notification": [
-			{
-				"hooks": [
-					{
-						"type": "command",
-						"command": "bun .claude/hooks/notify.mjs",
-						"timeout": 15
-					}
-				]
-			}
-		]
 	}
 }

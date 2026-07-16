@@ -13,10 +13,6 @@
 			"env": {
 				"MDB_MCP_CONNECTION_STRING": "${PARS_MONGO_MCP_URL:-mongodb://localhost:27017/pars_dev?replicaSet=rs0}"
 			}
-		},
-		"playwright": {
-			"command": "bunx",
-			"args": ["@playwright/mcp@latest"]
 		}
 	}
 }

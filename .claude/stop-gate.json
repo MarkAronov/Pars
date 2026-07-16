@@ -1,0 +1,7 @@
+{
+	"map": [
+		{ "prefix": "packages/db-adapters/", "dirs": ["backend-nestjs", "backend-express"] },
+		{ "prefix": "packages/ui/", "dirs": ["frontend"] }
+	],
+	"commands": { "frontend": "tsc -b" }
+}

@@ -2,23 +2,27 @@
 
 ## Project overview
 
-Pars is a social platform (posts, follows, threads, topics) built as a monorepo. It also doubles
-as a side-by-side comparison project: `backend-nestjs` and `backend-express` are two different
-framework implementations of the *same* API, routing to the *same* shared business logic in
-`packages/db-adapters`, each swappable between Postgres and MongoDB via `DATABASE_DRIVER`.
+Pars is a social platform (posts, follows, threads, topics) built as a monorepo. The default,
+actively developed stack is **Express + PostgreSQL/pgvector**, routing to shared business logic in
+`packages/db-adapters`. The repo also still contains a second framework implementation
+(`backend-nestjs`) and a second database driver (MongoDB) from when this was a side-by-side
+framework comparison — that path still works but is currently paused (excluded from CI/deploy/
+pre-push); see **"NestJS + MongoDB (paused)"** below before touching it.
 
 ```
 /
-├── backend-nestjs/          NestJS + Drizzle → PostgreSQL/MongoDB, better-auth sessions
-├── backend-express/         Express — same shared services, thin Express-native routing layer
+├── backend-express/         Express + Drizzle → PostgreSQL/pgvector, better-auth sessions — the
+│                            active backend
+├── backend-nestjs/          NestJS — same shared services, thin Nest-native routing layer.
+│                            Paused: not part of CI/deploy/pre-push, but still functional.
 ├── frontend/                React 19 + Vite + TanStack Router, Tailwind CSS, Biome
 ├── packages/
 │   ├── ui/                  @pars/ui — shared behavioral utilities (cn, hooks)
 │   └── db-adapters/         @pars/db-adapters — shared Drizzle schema, repository
 │                            interfaces/Postgres+Mongo adapters, and the framework-agnostic
 │                            services both backends route requests to
-├── database-postgres-pgvector/  Postgres+pgvector infra (docker-compose only)
-├── database-mongodb/            MongoDB infra (single-node replica set, for transactions)
+├── database-postgres-pgvector/  Postgres+pgvector infra (docker-compose only) — the active DB
+├── database-mongodb/            MongoDB infra (single-node replica set). Paused with backend-nestjs.
 ├── messaging-kafka/             Kafka (KRaft) + RabbitMQ + Redis/BullMQ — infra + demo scripts,
 │                                 not wired into either backend
 ├── messaging-nats/              NATS + JetStream — infra + demo scripts, not wired into either backend
@@ -28,24 +32,40 @@ framework implementations of the *same* API, routing to the *same* shared busine
 **Package manager:** Bun everywhere. Never use npm, yarn, or pnpm.
 
 **When adding or changing a feature that touches business logic** (validation, authorization, data
-access): make the change once in `packages/db-adapters/src/services|repositories`, not in either
-backend's routing layer. Both backends should only ever need routing-glue changes (new route +
-middleware wiring), never duplicated logic — that duplication is exactly what the shared package
-exists to prevent.
+access): make the change once in `packages/db-adapters/src/services|repositories`, not in
+`backend-express`'s routing layer. `backend-express` should only ever need routing-glue changes
+(new route + middleware wiring), never duplicated logic — that duplication is exactly what the
+shared package exists to prevent. The interface/service layer in `packages/db-adapters` is
+already fully DB- and framework-agnostic (it depends only on repository interfaces, never on
+Postgres/Mongo types directly), which is what makes the paused NestJS/Mongo path possible to
+resume later without a rewrite.
 
 ---
 
 ## Tech stack
 
-### Backend
-- **Runtime:** Bun + NestJS
-- **ORM:** Drizzle ORM (`DrizzleService` via `backend/src/database/drizzle.service.ts`; schema at `backend/src/database/schema/`)
+### Backend (backend-express — the active backend)
+- **Runtime:** Bun + Express 5
+- **ORM:** Drizzle ORM (schema at `packages/db-adapters/src/schema/`, connection helper at
+  `backend-express/src/database/drizzle.ts`)
 - **Auth:** better-auth with email/password + 2FA plugin, session cookies, Drizzle adapter
-- **Cache:** Redis via ioredis (`RedisModule`) — wired globally, not yet used in API services
+  (`backend-express/src/auth/auth.config.ts`)
+- **Cache:** Redis via ioredis (`backend-express/src/database/redis.ts`)
+- **DI:** no framework container — `backend-express/src/database/container.ts` is a manual
+  composition root that builds the full repository/service set once at boot
+- **Linting:** Biome
+- **Error handling:** `backend-express/src/middleware/error.middleware.ts` maps `@nestjs/common`
+  exception classes (`NotFoundException`, `ForbiddenException`, etc.) to HTTP responses — that
+  dependency is intentional and unrelated to the paused NestJS backend, it's just a convenient
+  typed-exception vocabulary shared by both backends' services layer
+
+### Backend (backend-nestjs — paused, see below)
+- **Runtime:** Bun + NestJS
 - **Linting:** Biome (`unsafeParameterDecoratorsEnabled: true` for NestJS decorators)
 - **API docs:** Swagger UI available at `http://localhost:3000/api` when running in dev
 
-> **Note:** A `PrismaService` and `prisma.module.ts` exist in the codebase but are unused — all API services and better-auth use Drizzle. Do not import or extend Prisma for new features.
+> **Note:** A `PrismaService` and `prisma.module.ts` exist in `backend-nestjs` but are unused —
+> all API services and better-auth use Drizzle. Do not import or extend Prisma for new features.
 
 ### Frontend
 - **Framework:** React 19 + Vite
@@ -60,6 +80,39 @@ exists to prevent.
 
 ### Shared
 - **`@pars/ui`** (`packages/ui/`): exports `cn()`, `useHoverRipple`, `useReducedMotion`, `useIsMobile`. No Tailwind classes inside — each project owns its design tokens.
+
+---
+
+## NestJS + MongoDB (paused)
+
+Pars started as a side-by-side comparison of two backend frameworks over two databases. That
+comparison is currently paused — Express + Postgres/pgvector is now the project's default,
+documented, and CI-gated path — but nothing was deleted. `backend-nestjs`, `database-mongodb/`,
+and the Mongo adapters in `packages/db-adapters/src/mongo/` are all still present and fully
+functional; only the *automatic* tooling around them was turned off.
+
+**What still works today, unchanged:**
+- `bun run dev:backend-nestjs` / `build:backend-nestjs` / `test:backend-nestjs` / `lint:backend-nestjs`
+- `bun run dev:frontend-nestjs` (frontend pointed at `backend-nestjs`, via `env/.env.development.nestjs`)
+- `docker compose up -d` in `database-mongodb/`, and `DATABASE_DRIVER=mongo` in either backend's `.env`
+- `bunx drizzle-kit` commands are unaffected (Mongo has no migrations either way)
+
+**What's currently off, and why:**
+- `.github/workflows/ci.yml` — `backend-nestjs` excluded from the `changes` path filter and the
+  `backend-ci` matrix (commented out, with a pointer back to this section)
+- `.github/workflows/deploy.yml` — `deploy-backend-nestjs` job commented out (backend-nestjs's Fly
+  app, if one exists, stops receiving deploys but is not destroyed)
+- `.github/workflows/security.yml` — `backend-nestjs` excluded from path triggers and the
+  `docker-scan` matrix
+- `.husky/pre-push` — the `backend-nestjs` typecheck/build block and its `bun audit` line are
+  commented out
+- `.claude/stop-gate.json` — editing `packages/db-adapters` no longer forces a Stop-time typecheck
+  of `backend-nestjs`
+- `.claude/commands/check-all.md` — `backend-nestjs` checks moved to a trailing optional section
+
+**To reactivate:** uncomment each block noted above, then swap this section and the "Tech stack"
+ordering back if NestJS should be the default again. Everything needed to resume is a search for
+"paused" across the files listed here.
 
 ---
 
@@ -190,7 +243,8 @@ Hooks live in `frontend/src/hooks/`:
 ## Git / pre-push hooks
 
 Husky runs on `git push`:
-1. Backend: `tsc --noEmit` then `bun build`
+1. Backend (`backend-express` only — the paused `backend-nestjs` block is commented out, see
+   "NestJS + MongoDB (paused)"): `tsc --noEmit` then `bun build`
 2. Frontend: `tsc -b && vite build`
 
 **The pre-push hook WILL fail if there are type errors.** Fix them before pushing. The frontend build also runs Biome lint-staged on commit.
@@ -201,14 +255,14 @@ Husky runs on `git push`:
 
 ## Backend patterns
 
-- **Controllers** are thin — delegate logic to services. Services, DTOs, and repository
-  interfaces/implementations live in `packages/db-adapters/`, not in `backend-nestjs/` itself —
-  see the multi-stack restructure section below.
-- Services are plain framework-agnostic classes (no Nest decorators) that depend on a repository
-  *interface*, not a concrete database. `backend-nestjs`'s `DatabaseModule` picks the Postgres or
-  Mongo implementation at DI-wiring time based on `DATABASE_DRIVER`.
-- **Guards:** `SessionAuthGuard` protects authenticated endpoints; `CurrentUser()` decorator provides the authed user.
-- **Roles:** `RolesGuard` + `@Roles('admin' | 'moderator')` for elevated actions.
+- **Routes** are thin — delegate logic to services. Services, DTOs, and repository
+  interfaces/implementations live in `packages/db-adapters/`, not in `backend-express/` itself.
+- Services are plain framework-agnostic classes that depend on a repository *interface*, not a
+  concrete database. `backend-express/src/database/container.ts` picks the Postgres or Mongo
+  implementation at boot based on `DATABASE_DRIVER` (Mongo is the paused path — see above).
+- **Session auth:** `backend-express/src/middleware/session.middleware.ts` protects authenticated
+  routes; the authed user is attached to the request.
+- **Roles:** `backend-express/src/middleware/roles.middleware.ts` for elevated actions (admin/moderator).
 - Repositories project only the public-facing fields (e.g. `PublicUser`) — never return password
   hashes or internal fields.
 
@@ -265,11 +319,11 @@ All routes are prefixed `/api/` via the global prefix set in `main.ts`.
 - `POST /background` — upload profile background image (`multipart/form-data`, field name: `file`)
 - `DELETE /:id` — delete a media record and its file
 
-Media files are stored locally at `backend/media/{avatar,backgroundImage}/`. Allowed types: `image/jpeg`, `image/png`, `image/gif`, `image/webp`. Returned URL format: `/media/{subdir}/{filename}`. There is no CDN or S3 — files are served directly from the NestJS static assets.
+Media files are stored locally at `backend-express/media/{avatar,backgroundImage}/`. Allowed types: `image/jpeg`, `image/png`, `image/gif`, `image/webp`. Returned URL format: `/media/{subdir}/{filename}`. There is no CDN or S3 by default — files are served directly via `express.static` (`backend-express/src/app.ts`), outside the `/api` prefix.
 
 ### Database migrations (Drizzle Kit)
 
-The Drizzle schema, `drizzle.config.ts`, and migration SQL live in `packages/db-adapters/` (shared across backends), not in `backend-nestjs/`.
+The Drizzle schema, `drizzle.config.ts`, and migration SQL live in `packages/db-adapters/` (shared across both backends), not in `backend-express/`.
 
 ```bash
 cd packages/db-adapters
@@ -279,7 +333,7 @@ bunx drizzle-kit studio     # open Drizzle Studio (browser DB GUI)
 ```
 
 Or from repo root: `bun run db:generate` / `bun run db:migrate` / `bun run db:studio`.
-Or from `backend-nestjs/`: `bun run db:generate` etc. (proxies into `../packages/db-adapters`).
+Or from `backend-express/` (or the paused `backend-nestjs/`): `bun run db:generate` etc. (proxies into `../packages/db-adapters`).
 
 Run `generate` after any schema change in `packages/db-adapters/src/schema/`, then `migrate` to apply.
 
@@ -287,9 +341,9 @@ Run `generate` after any schema change in `packages/db-adapters/src/schema/`, th
 
 ## Environment variables
 
-### Backend (copy `backend-nestjs/.env.example` → `backend-nestjs/.env`, same for `backend-express/`)
+### Backend (copy `backend-express/.env.example` → `backend-express/.env`, same for the paused `backend-nestjs/`)
 ```
-DATABASE_DRIVER=postgres                # or 'mongo' — picks the repository implementation
+DATABASE_DRIVER=postgres                # or 'mongo' (paused path) — picks the repository implementation
 DATABASE_URL=postgresql://user:password@localhost:5432/pars   # required when DATABASE_DRIVER=postgres
 MONGO_URL=mongodb://localhost:27017/pars_dev?replicaSet=rs0   # required when DATABASE_DRIVER=mongo
 SESSION_SECRET=change-me-in-production-32-chars!!
@@ -300,7 +354,7 @@ BUCKET_NAME= / AWS_ENDPOINT_URL_S3= / AWS_ACCESS_KEY_ID= / AWS_SECRET_ACCESS_KEY
 OPENAI_API_KEY=                         # optional — enables real semantic search + post embeddings
 ```
 
-`DATABASE_DRIVER` defaults to Postgres when unset. The Mongo path needs `database-mongodb/`'s docker-compose running first (single-node replica set — required for the Mongo repositories' cascade-delete transactions), or a real Atlas cluster for a deployed instance (see the free-tier checklist below).
+`DATABASE_DRIVER` defaults to Postgres when unset. The Mongo path (paused — see "NestJS + MongoDB (paused)" above) needs `database-mongodb/`'s docker-compose running first (single-node replica set — required for the Mongo repositories' cascade-delete transactions), or a real Atlas cluster for a deployed instance (see the free-tier checklist below).
 
 `OPENAI_API_KEY` is optional and costs real money per call when set — leave it empty for local dev/tests. Without it, `embedText()` (`packages/db-adapters/src/search/embeddings.ts`) silently no-ops: posts are created normally, they just don't get an embedding, and `GET /api/search?type=semantic` returns 503. With it set, posts get a real `text-embedding-3-small` embedding on create/edit, and semantic search does a real pgvector cosine-similarity query against the existing `embedding vector(1536)` columns. Postgres only — self-hosted MongoDB has no native vector search, so `type=semantic` returns 501 under `DATABASE_DRIVER=mongo`.
 
@@ -308,31 +362,34 @@ OPENAI_API_KEY=                         # optional — enables real semantic sea
 
 ### Free-tier deployment checklist (nothing here can be created on your behalf)
 
-If deploying `backend-express` (or re-pointing `backend-nestjs`) somewhere that isn't local Docker,
+If deploying `backend-express` (or the paused `backend-nestjs`) somewhere that isn't local Docker,
 these need a human to sign up and paste the resulting values into `.env` locally or `fly secrets set`
 for a deployed instance — see each backend's `.env.example` for exactly which var each value goes in:
 
 1. **Postgres** — create a project at [neon.tech](https://neon.tech) (free tier, pgvector built in) → copy its connection string into `DATABASE_URL`.
-2. **MongoDB** (only if using the Mongo driver) — create a free M0 cluster at [MongoDB Atlas](https://www.mongodb.com/atlas) → copy its connection string into `MONGO_URL`.
+2. **MongoDB** (paused path, only if reactivating the Mongo driver) — create a free M0 cluster at [MongoDB Atlas](https://www.mongodb.com/atlas) → copy its connection string into `MONGO_URL`.
 3. **Media storage** — create a bucket at [Cloudflare R2](https://developers.cloudflare.com/r2) (free tier, S3-compatible — `S3StorageProvider` needs no code changes) → set `BUCKET_NAME`, `AWS_ENDPOINT_URL_S3`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `S3_PUBLIC_URL`. Or just leave `STORAGE_DRIVER=local` if persistence across deploys doesn't matter yet.
 4. **`OPENAI_API_KEY`** (optional) — only if you want real semantic search rather than the no-op fallback.
-5. **The Fly.io apps themselves** — `backend-nestjs/fly.toml` and `backend-express/fly.toml` are ready, but no Fly app has been created yet for either. Run `fly launch --config backend-nestjs/fly.toml` / `--config backend-express/fly.toml` from the repo root when ready, then `fly secrets set` for each of the values above.
+5. **The Fly.io app itself** — `backend-express/fly.toml` is ready, but no Fly app has been created yet. Run `fly launch --config backend-express/fly.toml` from the repo root when ready, then `fly secrets set` for each of the values above. (`backend-nestjs/fly.toml` also exists for the paused backend, and `deploy.yml`'s matching deploy job is commented out — see "NestJS + MongoDB (paused)".)
 
-### Frontend (copy `frontend/env/.env.example` → `frontend/env/.env.development`)
+### Frontend
+
+`frontend/env/.env.development` is checked in (nothing secret in it, just a local port number) and
+points at `backend-express:3001` — the default for plain `bun run dev:frontend`:
 ```
-VITE_API_BASE_URL=http://localhost:3000
-VITE_SOCKET_URL=http://localhost:3000
+VITE_API_BASE_URL=http://localhost:3001
+VITE_SOCKET_URL=http://localhost:3001
 VITE_GLITCHTIP_DSN=                    # leave empty in development
 ```
 
-### Frontend, pointed at backend-express instead
+### Frontend, pointed at the paused backend-nestjs instead
 
-`frontend/env/.env.development.express` is checked in (nothing secret in it — just `localhost:3001`)
-and used by `bun run dev:express-backend` (`vite --mode development.express`). Vite's `envDir: './env'`
-config picks it up automatically; no changes needed to `api.ts` or `auth.ts`, since both already read
-`VITE_API_BASE_URL` at module load. Run the two dev servers side by side to compare backends against
-the same seeded data — `bun run dev` (port 3000, backend-nestjs) vs `bun run dev:express-backend`
-(port 3001, backend-express).
+`frontend/env/.env.development.nestjs` is checked in (`localhost:3000`) and used by
+`bun run dev:frontend-nestjs` (`vite --mode development.nestjs`). Vite's `envDir: './env'` config
+picks it up automatically; no changes needed to `api.ts` or `auth.ts`, since both already read
+`VITE_API_BASE_URL` at module load. Run both dev servers side by side to compare against the same
+seeded data — `bun run dev:frontend` (port 3001, backend-express) vs `bun run dev:frontend-nestjs`
+(port 3000, backend-nestjs).
 
 ---
 
@@ -353,22 +410,22 @@ the same seeded data — `bun run dev` (port 3000, backend-nestjs) vs `bun run d
 # From repo root
 bun install                            # install all workspaces
 
-# Backend — NestJS (:3000)
-bun run dev:backend-nestjs             # start dev server
-bun run build:backend-nestjs           # production build
-bun run test:backend-nestjs            # vitest (real testcontainers, no mocks)
-
-# Backend — Express (:3001), same API, same shared services
-bun run dev:backend-express
-bun run build:backend-express
-bun run test:backend-express
+# Backend — Express (:3001), the active backend
+bun run dev:backend-express            # start dev server
+bun run build:backend-express          # production build
+bun run test:backend-express           # vitest (real testcontainers, no mocks)
 
 # Frontend
-bun run dev:frontend                   # Vite dev server, points at backend-nestjs
-bun run dev:frontend-express           # Vite dev server, points at backend-express
+bun run dev:frontend                   # Vite dev server, points at backend-express (default)
 cd frontend && bun run build           # production build (also runs tsc)
 cd frontend && bun run lint            # Biome lint
 
 # Shared package
 cd packages/ui && bun run build        # if needed
+
+# Backend — NestJS (:3000), paused — see "NestJS + MongoDB (paused)" above
+bun run dev:backend-nestjs
+bun run build:backend-nestjs
+bun run test:backend-nestjs
+bun run dev:frontend-nestjs            # Vite dev server, points at backend-nestjs
 ```

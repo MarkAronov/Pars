@@ -1,16 +1,18 @@
 echo "Running pre-push checks..."
 
-# Backend checks
-if [ -d "backend-nestjs" ]; then
-  echo "→ backend-nestjs: type check"
-  (cd backend-nestjs && bunx tsc --noEmit) || exit 1
-
-  echo "→ backend-nestjs: tests (skipped locally — requires Docker/Testcontainers, runs in CI)"
-  # (cd backend-nestjs && bun test) || exit 1
-
-  echo "→ backend-nestjs: build"
-  (cd backend-nestjs && bun run build) || exit 1
-fi
+# backend-nestjs is paused along with the rest of the NestJS+Mongo path — see
+# CLAUDE.md "NestJS + MongoDB (paused)". Un-comment to reactivate:
+#
+# if [ -d "backend-nestjs" ]; then
+#   echo "→ backend-nestjs: type check"
+#   (cd backend-nestjs && bunx tsc --noEmit) || exit 1
+#
+#   echo "→ backend-nestjs: tests (skipped locally — requires Docker/Testcontainers, runs in CI)"
+#   # (cd backend-nestjs && bun test) || exit 1
+#
+#   echo "→ backend-nestjs: build"
+#   (cd backend-nestjs && bun run build) || exit 1
+# fi
 
 if [ -d "backend-express" ]; then
   echo "→ backend-express: type check"
@@ -34,8 +36,9 @@ fi
 
 # Full security checks (opt-in)
 if [ "$FULL_PRE_PUSH" = "1" ]; then
-  echo "→ Security: bun audit (backend-nestjs)"
-  (cd backend-nestjs && bun audit) || true
+  # bun audit (backend-nestjs) is paused with the rest of the NestJS path — see
+  # CLAUDE.md "NestJS + MongoDB (paused)".
+  # (cd backend-nestjs && bun audit) || true
 
   echo "→ Security: bun audit (backend-express)"
   (cd backend-express && bun audit) || true

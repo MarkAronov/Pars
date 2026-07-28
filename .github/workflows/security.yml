@@ -4,8 +4,8 @@ on:
   push:
     branches: ["main", "develop"]
     paths:
-      - "backend-nestjs/Dockerfile"
-      - "backend-nestjs/src/**"
+      # - "backend-nestjs/Dockerfile"  # paused — see CLAUDE.md "NestJS + MongoDB (paused)"
+      # - "backend-nestjs/src/**"
       - "backend-express/Dockerfile"
       - "backend-express/src/**"
       - "packages/db-adapters/**"
@@ -103,7 +103,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pkg: [backend-nestjs, backend-express]
+        pkg:
+          - backend-express
+          # - backend-nestjs  # paused — see CLAUDE.md "NestJS + MongoDB (paused)"
     steps:
       - uses: actions/checkout@v4
       - name: Build Docker image

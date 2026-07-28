@@ -42,7 +42,7 @@ jobs:
         with:
           filters: |
             backend:
-              - 'backend-nestjs/**'
+              # - 'backend-nestjs/**'  # paused — see CLAUDE.md "NestJS + MongoDB (paused)"
               - 'backend-express/**'
               - 'packages/db-adapters/**'
               - '.github/workflows/**'
@@ -86,7 +86,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        pkg: [backend-nestjs, backend-express]
+        pkg:
+          - backend-express
+          # - backend-nestjs  # paused — see CLAUDE.md "NestJS + MongoDB (paused)"
     defaults:
       run:
         working-directory: ${{ matrix.pkg }}

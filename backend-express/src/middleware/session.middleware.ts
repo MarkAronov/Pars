@@ -1,14 +1,21 @@
 import { UnauthorizedException } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
-import { getAuth } from '../auth/auth.config';
+import { getAuth } from '../api/auth/auth.config';
 
 export interface AuthedRequest extends Request {
 	user?: { id: string; role: string };
 	sessionId?: string;
 }
 
-// Same logic as backend-nestjs's SessionAuthGuard, as plain middleware —
-// framework-agnostic already, just needed the decorator syntax removed.
+// Narrows AuthedRequest for handlers that run after requireSession, so route
+// handlers can type their req param as SessionRequest and use req.user.id
+// directly — no per-handler `req.user as {...}` cast needed. This is the one
+// place that trust boundary lives, same as requireSession's own cast below.
+export interface SessionRequest extends AuthedRequest {
+	user: { id: string; role: string };
+	sessionId: string;
+}
+
 export const requireSession = async (
 	req: AuthedRequest,
 	_res: Response,

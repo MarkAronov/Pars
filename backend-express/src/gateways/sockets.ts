@@ -5,12 +5,10 @@ import { Server, type Socket } from 'socket.io';
 
 const PRESENCE_TTL = 300; // seconds
 
-// Mirrors backend-nestjs/src/gateways/{feed,notifications,presence}.gateway.ts
-// and redis-io.adapter.ts — three namespaces on one server, sharing one Redis
-// pub/sub adapter for cross-instance broadcast. Neither backend currently has
-// a REST action wired to trigger feed/notification broadcasts (confirmed via
-// grep against backend-nestjs — the gateways exist but nothing calls them
-// yet); this ports the same standalone namespace setup, not new behavior.
+// Three namespaces on one server, sharing one Redis pub/sub adapter for
+// cross-instance broadcast. No REST action currently triggers a
+// feed/notification broadcast — broadcastNewPost/sendToUser exist and work,
+// but nothing calls them yet (see CLAUDE.md's known-stubs list).
 export interface SocketGateways {
 	io: Server;
 	broadcastNewPost: (post: unknown) => void;

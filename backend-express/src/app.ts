@@ -4,22 +4,20 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import { authRoutes } from './auth/auth.routes';
+import { authRoutes } from './api/auth/auth.routes';
+import { createFeedRoutes } from './api/feed/feed.routes';
+import { createMediaRoutes } from './api/media/media.routes';
+import { createPostRoutes } from './api/post/post.routes';
+import { createSearchRoutes } from './api/search/search.routes';
+import { createThreadRoutes } from './api/thread/thread.routes';
+import { createTopicRoutes } from './api/topic/topic.routes';
+import { createUserRoutes } from './api/user/user.routes';
 import type { RepositorySet } from './database/container';
 import { errorHandler } from './middleware/error.middleware';
-import { createFeedRoutes } from './routes/feed.routes';
-import { createMediaRoutes } from './routes/media.routes';
-import { createPostRoutes } from './routes/post.routes';
-import { createSearchRoutes } from './routes/search.routes';
-import { createThreadRoutes } from './routes/thread.routes';
-import { createTopicRoutes } from './routes/topic.routes';
-import { createUserRoutes } from './routes/user.routes';
 
-// Mirrors backend-nestjs/src/main.ts's middleware stack and global '/api'
-// prefix (NestFactory.create() with platform-express applies body parsing
-// globally before any handler runs, including the auth controller's
-// catch-all — express.json() must be registered before authRoutes here for
-// the same reason: toFetchRequest() assumes req.body is already parsed).
+// express.json() must be registered before authRoutes — toFetchRequest()
+// (api/auth/auth.routes.ts) assumes req.body is already parsed by the time
+// better-auth's handler sees the request.
 export const createApp = (repos: RepositorySet): Express => {
 	const app = express();
 
@@ -34,7 +32,8 @@ export const createApp = (repos: RepositorySet): Express => {
 	);
 
 	// Serve uploaded files from disk when using the local storage driver.
-	// /media/* is intentionally outside /api, matching backend-nestjs.
+	// /media/* is intentionally outside /api — it's static file serving, not
+	// an API resource.
 	if (process.env.STORAGE_DRIVER === 'local') {
 		app.use('/media', express.static(resolve(process.cwd(), 'media')));
 	}

@@ -19,8 +19,8 @@ import {
 } from '@pars/db-adapters/schema';
 import type { Db } from 'mongodb';
 import { afterAll, afterEach, beforeAll } from 'vitest';
+import { initAuth } from '../src/api/auth/auth.config';
 import { createApp } from '../src/app';
-import { initAuth } from '../src/auth/auth.config';
 import { buildContainer } from '../src/database/container';
 import {
 	connectDrizzle,

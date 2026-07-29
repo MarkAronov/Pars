@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
+import { initAuth } from './api/auth/auth.config';
 import { createApp } from './app';
-import { initAuth } from './auth/auth.config';
 import { buildContainer } from './database/container';
 import { connectDrizzle } from './database/drizzle';
 import { connectMongo } from './database/mongo';

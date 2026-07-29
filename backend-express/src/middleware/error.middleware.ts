@@ -4,9 +4,9 @@ import type { NextFunction, Request, Response } from 'express';
 // The shared services in packages/db-adapters throw @nestjs/common's
 // exception classes directly — they're plain classes (no Nest runtime
 // dependency, just getStatus()/getResponse()), reused here rather than
-// inventing a parallel error hierarchy so both backends produce byte-
-// identical error JSON for the same status codes. Mirrors Nest's own
-// default exception filter shape: { statusCode, message, error }.
+// inventing a parallel error hierarchy so backend-express and the paused
+// backend-nestjs produce byte-identical error JSON for the same status
+// codes: { statusCode, message, error }.
 // Express only recognizes this as error-handling middleware if it declares
 // exactly 4 parameters — trimming the unused ones would silently break it.
 export const errorHandler = (

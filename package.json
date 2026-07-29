@@ -19,7 +19,7 @@
 		"dev:frontend": "cd frontend && bun run dev",
 		"dev:frontend-nestjs": "cd frontend && bun run dev:nestjs-backend",
 		"test:backend-nestjs": "cd backend-nestjs && bun test",
-		"test:backend-express": "cd backend-express && bun test",
+		"test:backend-express": "cd backend-express && bun run test",
 		"test:frontend": "cd frontend && bun test",
 		"build:backend-nestjs": "cd backend-nestjs && bun run build",
 		"build:backend-express": "cd backend-express && bun run build",

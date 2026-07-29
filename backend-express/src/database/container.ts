@@ -1,5 +1,8 @@
 import {
+	type FeedRepository,
 	FeedService,
+	type FollowRepository,
+	type MediaRepository,
 	MediaService,
 	MongoFeedRepository,
 	MongoFollowRepository,
@@ -17,10 +20,15 @@ import {
 	PostgresThreadRepository,
 	PostgresTopicRepository,
 	PostgresUserRepository,
+	type PostRepository,
 	PostService,
+	type SearchRepository,
 	SearchService,
+	type ThreadRepository,
 	ThreadService,
+	type TopicRepository,
 	TopicService,
+	type UserRepository,
 	UserService,
 } from '@pars/db-adapters';
 import type { Db } from 'mongodb';
@@ -29,8 +37,7 @@ import type { DrizzleDb } from './drizzle';
 
 // Manual composition root — Express has no DI container, so this builds the
 // full repository/service set once at boot from an already-connected db
-// handle, mirroring how backend-nestjs's DatabaseModule picks Postgres vs
-// Mongo repositories based on DATABASE_DRIVER, just without the framework.
+// handle, keyed on which driver actually connected (DATABASE_DRIVER).
 export interface RepositorySet {
 	userService: UserService;
 	postService: PostService;
@@ -41,47 +48,61 @@ export interface RepositorySet {
 	mediaService: MediaService;
 }
 
+interface RepositoryBundle {
+	users: UserRepository;
+	follows: FollowRepository;
+	posts: PostRepository;
+	threads: ThreadRepository;
+	topics: TopicRepository;
+	search: SearchRepository;
+	feed: FeedRepository;
+	media: MediaRepository;
+}
+
+const buildServices = (
+	repos: RepositoryBundle,
+	storage: StorageProvider,
+): RepositorySet => ({
+	userService: new UserService(repos.users, repos.follows),
+	postService: new PostService(repos.posts),
+	threadService: new ThreadService(repos.threads),
+	topicService: new TopicService(repos.topics),
+	searchService: new SearchService(repos.search),
+	feedService: new FeedService(repos.feed),
+	mediaService: new MediaService(repos.media, storage),
+});
+
 export const buildContainer = (
 	drizzleDb: DrizzleDb | null,
 	mongoDb: Db | null,
 	storage: StorageProvider,
 ): RepositorySet => {
+	let repos: RepositoryBundle;
 	if (mongoDb) {
-		const users = new MongoUserRepository({ db: mongoDb });
-		const follows = new MongoFollowRepository({ db: mongoDb });
-		const posts = new MongoPostRepository({ db: mongoDb });
-		const threads = new MongoThreadRepository({ db: mongoDb });
-		const topics = new MongoTopicRepository({ db: mongoDb });
-		const search = new MongoSearchRepository({ db: mongoDb });
-		const feed = new MongoFeedRepository({ db: mongoDb });
-		const media = new MongoMediaRepository({ db: mongoDb });
-		return {
-			userService: new UserService(users, follows),
-			postService: new PostService(posts),
-			threadService: new ThreadService(threads),
-			topicService: new TopicService(topics),
-			searchService: new SearchService(search),
-			feedService: new FeedService(feed),
-			mediaService: new MediaService(media, storage),
+		const db = mongoDb;
+		repos = {
+			users: new MongoUserRepository({ db }),
+			follows: new MongoFollowRepository({ db }),
+			posts: new MongoPostRepository({ db }),
+			threads: new MongoThreadRepository({ db }),
+			topics: new MongoTopicRepository({ db }),
+			search: new MongoSearchRepository({ db }),
+			feed: new MongoFeedRepository({ db }),
+			media: new MongoMediaRepository({ db }),
+		};
+	} else {
+		const db = drizzleDb as DrizzleDb;
+		repos = {
+			users: new PostgresUserRepository({ db }),
+			follows: new PostgresFollowRepository({ db }),
+			posts: new PostgresPostRepository({ db }),
+			threads: new PostgresThreadRepository({ db }),
+			topics: new PostgresTopicRepository({ db }),
+			search: new PostgresSearchRepository({ db }),
+			feed: new PostgresFeedRepository({ db }),
+			media: new PostgresMediaRepository({ db }),
 		};
 	}
 
-	const db = drizzleDb as DrizzleDb;
-	const users = new PostgresUserRepository({ db });
-	const follows = new PostgresFollowRepository({ db });
-	const posts = new PostgresPostRepository({ db });
-	const threads = new PostgresThreadRepository({ db });
-	const topics = new PostgresTopicRepository({ db });
-	const search = new PostgresSearchRepository({ db });
-	const feed = new PostgresFeedRepository({ db });
-	const media = new PostgresMediaRepository({ db });
-	return {
-		userService: new UserService(users, follows),
-		postService: new PostService(posts),
-		threadService: new ThreadService(threads),
-		topicService: new TopicService(topics),
-		searchService: new SearchService(search),
-		feedService: new FeedService(feed),
-		mediaService: new MediaService(media, storage),
-	};
+	return buildServices(repos, storage);
 };

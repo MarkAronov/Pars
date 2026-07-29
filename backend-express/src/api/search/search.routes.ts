@@ -1,21 +1,20 @@
 import type { SearchService } from '@pars/db-adapters';
 import { Router } from 'express';
+import { asyncHandler } from '../../middleware/async-handler';
+import { parsePagination } from '../../middleware/pagination';
 
-// Mirrors backend-nestjs/src/api/search/search.controller.ts.
 export const createSearchRoutes = (searchService: SearchService): Router => {
 	const router = Router();
 
-	router.get('/', async (req, res, next) => {
-		try {
+	router.get(
+		'/',
+		asyncHandler(async (req, res) => {
 			const q = (req.query.q as string) ?? '';
 			const type = (req.query.type as string) ?? 'posts';
-			const page = Number(req.query.page ?? 1);
-			const limit = Number(req.query.limit ?? 20);
+			const { page, limit } = parsePagination(req);
 			res.json(await searchService.searchAll(q, type, page, limit));
-		} catch (err) {
-			next(err);
-		}
-	});
+		}),
+	);
 
 	return router;
 };

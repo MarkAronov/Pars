@@ -3,27 +3,13 @@ import {
 	FEED_REPOSITORY,
 	FeedService,
 	FOLLOW_REPOSITORY,
+	getDriver,
 	MEDIA_REPOSITORY,
 	MEDIA_STORAGE,
 	MediaService,
-	MongoFeedRepository,
-	MongoFollowRepository,
-	MongoMediaRepository,
-	MongoPostRepository,
-	MongoSearchRepository,
-	MongoThreadRepository,
-	MongoTopicRepository,
-	MongoUserRepository,
 	POST_REPOSITORY,
-	PostgresFeedRepository,
-	PostgresFollowRepository,
-	PostgresMediaRepository,
-	PostgresPostRepository,
-	PostgresSearchRepository,
-	PostgresThreadRepository,
-	PostgresTopicRepository,
-	PostgresUserRepository,
 	PostService,
+	type RepositoryBundle,
 	SEARCH_REPOSITORY,
 	SearchService,
 	THREAD_REPOSITORY,
@@ -40,103 +26,57 @@ import { DrizzleService } from './drizzle.service';
 import { MongoModule } from './mongo.module';
 import { MongoService } from './mongo.service';
 
-// Both Postgres and Mongo providers reference their own connection service
-// instance directly (not `.db`) — the connection's `db` property is only
-// assigned inside that service's onModuleInit(), which hasn't run yet when
-// these factories execute, so capturing it eagerly would freeze it at
-// `undefined` for the repository's whole lifetime. Both PostgresXRepository
-// and MongoXRepository read `.db` lazily per-call instead.
-const repositoryProviders: Provider[] =
-	process.env.DATABASE_DRIVER === 'mongo'
-		? [
-				{
-					provide: USER_REPOSITORY,
-					useFactory: (m: MongoService) => new MongoUserRepository(m),
-					inject: [MongoService],
-				},
-				{
-					provide: FOLLOW_REPOSITORY,
-					useFactory: (m: MongoService) => new MongoFollowRepository(m),
-					inject: [MongoService],
-				},
-				{
-					provide: POST_REPOSITORY,
-					useFactory: (m: MongoService) => new MongoPostRepository(m),
-					inject: [MongoService],
-				},
-				{
-					provide: THREAD_REPOSITORY,
-					useFactory: (m: MongoService) => new MongoThreadRepository(m),
-					inject: [MongoService],
-				},
-				{
-					provide: TOPIC_REPOSITORY,
-					useFactory: (m: MongoService) => new MongoTopicRepository(m),
-					inject: [MongoService],
-				},
-				{
-					provide: MEDIA_REPOSITORY,
-					useFactory: (m: MongoService) => new MongoMediaRepository(m),
-					inject: [MongoService],
-				},
-				{
-					provide: SEARCH_REPOSITORY,
-					useFactory: (m: MongoService) => new MongoSearchRepository(m),
-					inject: [MongoService],
-				},
-				{
-					provide: FEED_REPOSITORY,
-					useFactory: (m: MongoService) => new MongoFeedRepository(m),
-					inject: [MongoService],
-				},
-			]
-		: [
-				{
-					provide: USER_REPOSITORY,
-					useFactory: (d: DrizzleService) => new PostgresUserRepository(d),
-					inject: [DrizzleService],
-				},
-				{
-					provide: FOLLOW_REPOSITORY,
-					useFactory: (d: DrizzleService) => new PostgresFollowRepository(d),
-					inject: [DrizzleService],
-				},
-				{
-					provide: POST_REPOSITORY,
-					useFactory: (d: DrizzleService) => new PostgresPostRepository(d),
-					inject: [DrizzleService],
-				},
-				{
-					provide: THREAD_REPOSITORY,
-					useFactory: (d: DrizzleService) => new PostgresThreadRepository(d),
-					inject: [DrizzleService],
-				},
-				{
-					provide: TOPIC_REPOSITORY,
-					useFactory: (d: DrizzleService) => new PostgresTopicRepository(d),
-					inject: [DrizzleService],
-				},
-				{
-					provide: MEDIA_REPOSITORY,
-					useFactory: (d: DrizzleService) => new PostgresMediaRepository(d),
-					inject: [DrizzleService],
-				},
-				{
-					provide: SEARCH_REPOSITORY,
-					useFactory: (d: DrizzleService) => new PostgresSearchRepository(d),
-					inject: [DrizzleService],
-				},
-				{
-					provide: FEED_REPOSITORY,
-					useFactory: (d: DrizzleService) => new PostgresFeedRepository(d),
-					inject: [DrizzleService],
-				},
-			];
+const REPOSITORY_BUNDLE = Symbol('REPOSITORY_BUNDLE');
+
+const TOKEN_FOR_KEY: Record<keyof RepositoryBundle, symbol> = {
+	users: USER_REPOSITORY,
+	follows: FOLLOW_REPOSITORY,
+	posts: POST_REPOSITORY,
+	threads: THREAD_REPOSITORY,
+	topics: TOPIC_REPOSITORY,
+	search: SEARCH_REPOSITORY,
+	feed: FEED_REPOSITORY,
+	media: MEDIA_REPOSITORY,
+};
+
+// Built once, driver-agnostic: the active driver decides internally which of
+// drizzle/mongo actually gets used. Both connection services are still
+// injected unconditionally (DrizzleModule/MongoModule are @Global()), but
+// this factory only ever reads the one matching DATABASE_DRIVER.
+//
+// The service instance passed in (not `.db`) is deliberate — the connection's
+// `db` property is only assigned inside that service's onModuleInit(), which
+// hasn't run yet when this factory executes, so capturing `.db` eagerly would
+// freeze it at `undefined` for the repository's whole lifetime. Every
+// repository class reads `.db` lazily per-call instead, so passing the
+// not-yet-connected service is safe — by the time any repository method
+// actually runs, Nest has already resolved both services' onModuleInit().
+const bundleProvider: Provider = {
+	provide: REPOSITORY_BUNDLE,
+	useFactory: (
+		drizzle: DrizzleService,
+		mongo: MongoService,
+	): RepositoryBundle => {
+		const driver = getDriver(process.env.DATABASE_DRIVER);
+		const handle = driver.name === 'mongo' ? mongo : drizzle;
+		return driver.buildRepositories(handle);
+	},
+	inject: [DrizzleService, MongoService],
+};
+
+const repositoryProviders: Provider[] = (
+	Object.keys(TOKEN_FOR_KEY) as (keyof RepositoryBundle)[]
+).map((key) => ({
+	provide: TOKEN_FOR_KEY[key],
+	useFactory: (bundle: RepositoryBundle) => bundle[key],
+	inject: [REPOSITORY_BUNDLE],
+}));
 
 @Global()
 @Module({
 	imports: [DrizzleModule, MongoModule, StorageModule],
 	providers: [
+		bundleProvider,
 		...repositoryProviders,
 		{ provide: MEDIA_STORAGE, useExisting: StorageService },
 		{

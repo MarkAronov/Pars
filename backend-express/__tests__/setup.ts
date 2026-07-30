@@ -2,7 +2,12 @@
  * Per-test-file setup — bootstraps the Express app once per file, clears
  * DB rows/documents between tests. Mirrors backend-nestjs/__tests__/setup.ts.
  */
-import { COLLECTIONS } from '@pars/db-adapters';
+import {
+	COLLECTIONS,
+	type DrizzleDB,
+	getDriver,
+	getStorageProvider,
+} from '@pars/db-adapters';
 import {
 	accounts,
 	follows,
@@ -21,28 +26,25 @@ import type { Db } from 'mongodb';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { initAuth } from '../src/api/auth/auth.config';
 import { createApp } from '../src/app';
-import { buildContainer } from '../src/database/container';
-import {
-	connectDrizzle,
-	type DrizzleDb,
-	disconnectDrizzle,
-} from '../src/database/drizzle';
-import { connectMongo, disconnectMongo } from '../src/database/mongo';
-import { createStorageProvider } from '../src/storage/storage.service';
+import { buildServices } from '../src/database/container';
 
 let app: ReturnType<typeof createApp>;
-let drizzleDb: DrizzleDb | null = null;
+let drizzleDb: DrizzleDB | null = null;
 let mongoDb: Db | null = null;
 
 beforeAll(async () => {
-	const isMongo = process.env.DATABASE_DRIVER === 'mongo';
-	drizzleDb = isMongo ? null : await connectDrizzle();
-	mongoDb = isMongo ? await connectMongo() : null;
+	const driver = getDriver(process.env.DATABASE_DRIVER);
+	const handle = await driver.connect();
+	if (driver.name === 'mongo') {
+		mongoDb = (handle as { db: Db }).db;
+	} else {
+		drizzleDb = (handle as { db: DrizzleDB }).db;
+	}
 
-	initAuth(drizzleDb, mongoDb);
-	const storage = createStorageProvider();
-	const repos = buildContainer(drizzleDb, mongoDb, storage);
-	app = createApp(repos);
+	initAuth(driver.authAdapter(handle));
+	const storage = getStorageProvider();
+	const repos = buildServices(driver.buildRepositories(handle), storage);
+	app = createApp(repos, storage);
 });
 
 afterEach(async () => {
@@ -55,7 +57,7 @@ afterEach(async () => {
 		);
 		return;
 	}
-	const db = drizzleDb as DrizzleDb;
+	const db = drizzleDb as DrizzleDB;
 	await db.delete(postMentions);
 	await db.delete(postLikes);
 	await db.delete(media);
@@ -71,8 +73,7 @@ afterEach(async () => {
 });
 
 afterAll(async () => {
-	await disconnectDrizzle();
-	await disconnectMongo();
+	await getDriver(process.env.DATABASE_DRIVER).disconnect();
 });
 
 export { app, drizzleDb, mongoDb };

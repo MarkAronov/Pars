@@ -1,44 +1,12 @@
-import {
-	accounts,
-	sessions,
-	twoFactors,
-	users,
-	verifications,
-} from '@pars/db-adapters/schema';
+import type { AuthAdapter } from '@pars/db-adapters';
 import * as argon2 from 'argon2';
 import { betterAuth } from 'better-auth';
-import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-import { mongodbAdapter } from 'better-auth/adapters/mongodb';
 import { twoFactor } from 'better-auth/plugins';
-import type { DrizzleService } from '../../database/drizzle.service';
-import type { MongoService } from '../../database/mongo.service';
 
 type AuthInstance = ReturnType<typeof betterAuth>;
 let _auth: AuthInstance | null = null;
 
-export function initAuth(
-	drizzle: DrizzleService,
-	mongo: MongoService,
-): AuthInstance {
-	// Collection names for the Mongo path default to better-auth's own model
-	// names (singular — "user", "session", ...), matching the Postgres side's
-	// singular table names. No schema-mapping option exists on mongodbAdapter
-	// like drizzleAdapter's `schema: {...}` — Mongo just needs a collection
-	// name, not a table object, so there's nothing to map.
-	const database =
-		process.env.DATABASE_DRIVER === 'mongo'
-			? mongodbAdapter(mongo.db, { client: mongo.db.client, transaction: true })
-			: drizzleAdapter(drizzle.db, {
-					provider: 'pg',
-					schema: {
-						user: users,
-						session: sessions,
-						account: accounts,
-						verification: verifications,
-						twoFactor: twoFactors,
-					},
-				});
-
+export function initAuth(database: AuthAdapter): AuthInstance {
 	const instance = betterAuth({
 		database,
 		user: {

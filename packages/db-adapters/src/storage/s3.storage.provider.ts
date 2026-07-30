@@ -3,9 +3,10 @@ import {
 	PutObjectCommand,
 	S3Client,
 } from '@aws-sdk/client-s3';
-import type { StorageProvider } from '../storage.interface';
+import type { MediaStorage } from '../repositories/media-storage.interface';
 
-export class S3StorageProvider implements StorageProvider {
+export class S3StorageProvider implements MediaStorage {
+	readonly name = 's3';
 	private readonly s3: S3Client;
 	private readonly bucket: string;
 	private readonly publicBase: string;

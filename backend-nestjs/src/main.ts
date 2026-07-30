@@ -10,6 +10,7 @@ import type Redis from 'ioredis';
 import { AppModule } from './app.module';
 import { REDIS_CLIENT } from './database/redis.module';
 import { RedisIoAdapter } from './gateways/redis-io.adapter';
+import { StorageService } from './storage/storage.service';
 
 const bootstrap = async () => {
 	const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -44,8 +45,11 @@ const bootstrap = async () => {
 	app.setGlobalPrefix('api');
 
 	// Serve uploaded files from disk when using the local storage driver.
-	// /media/* is intentionally outside /api to avoid the global prefix.
-	if (process.env.STORAGE_DRIVER === 'local') {
+	// /media/* is intentionally outside /api to avoid the global prefix. Checks
+	// the already-resolved provider's name via StorageService rather than
+	// re-reading STORAGE_DRIVER — one source of truth, resolved once in
+	// StorageService.onModuleInit() (already run by the time create() resolves).
+	if (app.get(StorageService).name === 'local') {
 		app.useStaticAssets(resolve(process.cwd(), 'media'), { prefix: '/media' });
 	}
 

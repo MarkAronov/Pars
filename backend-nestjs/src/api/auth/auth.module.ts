@@ -1,4 +1,5 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
+import { getDriver } from '@pars/db-adapters';
 import { DrizzleModule } from '../../database/drizzle.module';
 // biome-ignore lint/style/useImportType: NestJS DI token — runtime usage via emitDecoratorMetadata
 import { DrizzleService } from '../../database/drizzle.service';
@@ -24,6 +25,8 @@ export class AuthModule implements OnModuleInit {
 	) {}
 
 	onModuleInit() {
-		initAuth(this.drizzle, this.mongo);
+		const driver = getDriver(process.env.DATABASE_DRIVER);
+		const handle = driver.name === 'mongo' ? this.mongo : this.drizzle;
+		initAuth(driver.authAdapter(handle));
 	}
 }

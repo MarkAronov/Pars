@@ -3,15 +3,11 @@ import {
 	type OnModuleDestroy,
 	type OnModuleInit,
 } from '@nestjs/common';
-import * as schema from '@pars/db-adapters/schema';
-import { sql } from 'drizzle-orm';
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
+import { type DrizzleDB, getDriver } from '@pars/db-adapters';
 
 @Injectable()
 export class DrizzleService implements OnModuleInit, OnModuleDestroy {
-	private client?: ReturnType<typeof postgres>;
-	db!: ReturnType<typeof drizzle<typeof schema>>;
+	db!: DrizzleDB;
 
 	async onModuleInit() {
 		// Mirrors MongoService's own driver check — DrizzleModule is imported
@@ -19,14 +15,11 @@ export class DrizzleService implements OnModuleInit, OnModuleDestroy {
 		// default Postgres branch), but connecting shouldn't be when Mongo is
 		// the selected driver.
 		if (process.env.DATABASE_DRIVER === 'mongo') return;
-		const dbUrl = process.env.DATABASE_URL;
-		if (!dbUrl) throw new Error('DATABASE_URL environment variable is not set');
-		this.client = postgres(dbUrl);
-		this.db = drizzle(this.client, { schema });
-		await this.db.execute(sql`CREATE EXTENSION IF NOT EXISTS vector`);
+		const handle = (await getDriver('postgres').connect()) as { db: DrizzleDB };
+		this.db = handle.db;
 	}
 
 	async onModuleDestroy() {
-		await this.client?.end();
+		await getDriver('postgres').disconnect();
 	}
 }

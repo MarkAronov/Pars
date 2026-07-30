@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import type { MediaStorage } from '@pars/db-adapters';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
@@ -18,7 +19,10 @@ import { errorHandler } from './middleware/error.middleware';
 // express.json() must be registered before authRoutes — toFetchRequest()
 // (api/auth/auth.routes.ts) assumes req.body is already parsed by the time
 // better-auth's handler sees the request.
-export const createApp = (repos: RepositorySet): Express => {
+export const createApp = (
+	repos: RepositorySet,
+	storage: MediaStorage,
+): Express => {
 	const app = express();
 
 	app.use(helmet());
@@ -33,8 +37,9 @@ export const createApp = (repos: RepositorySet): Express => {
 
 	// Serve uploaded files from disk when using the local storage driver.
 	// /media/* is intentionally outside /api — it's static file serving, not
-	// an API resource.
-	if (process.env.STORAGE_DRIVER === 'local') {
+	// an API resource. Checks the already-resolved provider's name rather than
+	// re-reading STORAGE_DRIVER — one source of truth, set once in main.ts.
+	if (storage.name === 'local') {
 		app.use('/media', express.static(resolve(process.cwd(), 'media')));
 	}
 

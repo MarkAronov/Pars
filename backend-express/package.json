@@ -30,7 +30,6 @@
 		"db:push": "cd ../packages/db-adapters && bunx drizzle-kit push"
 	},
 	"dependencies": {
-		"@aws-sdk/client-s3": "^3.1076.0",
 		"@nestjs/common": "^11.0.0",
 		"@pars/db-adapters": "workspace:*",
 		"@socket.io/redis-adapter": "^8.0.0",

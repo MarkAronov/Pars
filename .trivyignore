@@ -1,0 +1,13 @@
+# Go stdlib CVEs inside the prebuilt esbuild binaries under node_modules.
+#
+# esbuild arrives transitively via vite/vitest/drizzle-kit, which are
+# devDependencies of workspace members. `bun install --production` only drops
+# the *root* package's devDependencies, so they still land in the image even
+# though nothing in the runtime path executes them — the container runs the
+# bundled dist/main.js and never invokes esbuild.
+#
+# Not reachable in production; ignored so the CRITICAL gate stays meaningful
+# for vulnerabilities that actually ship in the running service. Revisit if the
+# runtime image ever stops carrying dev tooling.
+CVE-2024-24790
+CVE-2025-68121

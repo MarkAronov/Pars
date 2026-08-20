@@ -45,7 +45,7 @@ jobs:
   #   name: Deploy backend-nestjs to Fly.io
   #   runs-on: ubuntu-latest
   #   steps:
-  #     - uses: actions/checkout@v4
+  #     - uses: actions/checkout@v7
   #     - uses: superfly/flyctl-actions/setup-flyctl@master
   #     - name: Deploy to Fly.io
   #       # Build context must be the repo root (not backend-nestjs/) — the
@@ -61,7 +61,7 @@ jobs:
     name: Deploy backend-express to Fly.io
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: superfly/flyctl-actions/setup-flyctl@master
       - name: Deploy to Fly.io
         # Same repo-root build context requirement as backend-nestjs — see above.
@@ -78,7 +78,7 @@ jobs:
     name: Deploy Frontend to Vercel
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
@@ -112,7 +112,7 @@ jobs:
       group: "pages"
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest

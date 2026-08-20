@@ -1,14 +1,16 @@
 version: 2
 updates:
+  # Root Bun workspace — covers backend-express, backend-nestjs, frontend,
+  # packages/db-adapters and packages/ui in a single manifest set.
   - package-ecosystem: "npm"
-    directory: "/backend"
+    directory: "/"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
-      - "backend"
 
+  # frontend/ carries its own bun.lock in addition to being a workspace member.
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:
@@ -19,9 +21,17 @@ updates:
       - "frontend"
 
   - package-ecosystem: "docker"
-    directory: "/backend"
+    directory: "/backend-express"
     schedule:
       interval: "weekly"
     labels:
       - "dependencies"
       - "docker"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    labels:
+      - "dependencies"
+      - "github-actions"

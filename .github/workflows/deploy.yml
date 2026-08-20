@@ -1,8 +1,6 @@
 name: "Deploy"
 
 on:
-  push:
-    branches: ["main"]
   workflow_dispatch:
     inputs:
       skip-deploy:
@@ -27,13 +25,13 @@ jobs:
     steps:
       - name: Set flags
         id: set
-        uses: actions/github-script@v6
+        uses: actions/github-script@v8
         with:
           script: |
             const msg = (context.payload.head_commit && context.payload.head_commit.message) || ''
             const inps = context.payload.inputs || {}
-            const has = (token, key) => (msg && msg.includes(token)) || (inps[key] === 'true')
-            return { skip_deploy: has('[skip-deploy]', 'skip-deploy') ? 'true' : 'false' }
+            const has = (token, key) => msg.includes(token) || inps[key] === 'true'
+            core.setOutput('skip_deploy', has('[skip-deploy]', 'skip-deploy') ? 'true' : 'false')
 
   # ------------------------------------------------------------------
   # BACKEND DEPLOY — Fly.io
@@ -81,7 +79,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest

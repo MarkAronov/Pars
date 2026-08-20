@@ -2,9 +2,9 @@ name: "CI/CD Pipeline"
 
 on:
   push:
-    branches: ["main", "develop", "feat/*", "fix/*", "chore/*"]
+    branches: ["master", "develop", "feat/*", "fix/*", "chore/*"]
   pull_request:
-    branches: ["main", "develop"]
+    branches: ["master", "develop"]
   workflow_dispatch:
     inputs:
       run-full:
@@ -63,17 +63,18 @@ jobs:
     steps:
       - name: Set flags from commit message or workflow inputs
         id: set
-        uses: actions/github-script@v6
+        uses: actions/github-script@v8
         with:
+          # core.setOutput is required here: github-script only ever exposes a
+          # returned value as steps.<id>.outputs.result, so returning an object
+          # left every skip_* output empty and the [skip-*] tokens inert.
           script: |
             const msg = (context.payload.head_commit && context.payload.head_commit.message) || ''
             const inps = context.payload.inputs || {}
-            const has = (token, key) => (msg && msg.includes(token)) || (inps[key] === 'true')
-            return {
-              skip_backend: has('[skip-backend]', 'skip-backend') ? 'true' : 'false',
-              skip_frontend: has('[skip-frontend]', 'skip-frontend') ? 'true' : 'false',
-              run_partial: has('[run-partial]', 'run-partial') ? 'true' : 'false',
-            }
+            const has = (token, key) => msg.includes(token) || inps[key] === 'true'
+            core.setOutput('skip_backend', has('[skip-backend]', 'skip-backend') ? 'true' : 'false')
+            core.setOutput('skip_frontend', has('[skip-frontend]', 'skip-frontend') ? 'true' : 'false')
+            core.setOutput('run_partial', has('[run-partial]', 'run-partial') ? 'true' : 'false')
 
   # ------------------------------------------------------------------
   # BACKEND CI
